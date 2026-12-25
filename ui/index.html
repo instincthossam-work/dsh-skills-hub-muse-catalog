@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مركز المهارات — الكتالوج المنتقى</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f4ef;--surface:#fff;--text:#132c3d;--muted:#5b6b76;--border:#d8dee2;--accent:#2855d9;--amber:#ffbf35;--radius:16px}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1820;--surface:#152633;--text:#f3f7fa;--muted:#a9bac5;--border:#2b4252;--accent:#7ea2ff}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);padding:16px clamp(16px,4vw,40px)}
+h1{margin:0;font-size:clamp(24px,4vw,38px)} .sub{color:var(--muted);margin:6px 0 0}
+.toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr)) auto;gap:10px;margin-top:16px}
+input,select,button{min-height:44px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:10px 12px;font:inherit}
+button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+main{padding:24px clamp(16px,4vw,40px) 48px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.pill{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:8px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:20px}.meta{color:var(--muted);font-size:14px}.desc{line-height:1.65}.tags{display:flex;gap:6px;flex-wrap:wrap}.tag{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:4px 8px}
+.badge{align-self:flex-start;border-radius:999px;padding:4px 10px;background:var(--amber);color:#132c3d;font-weight:700;font-size:13px}
+.card footer{margin-top:auto;display:flex;gap:8px;justify-content:space-between;align-items:center}.card a{color:var(--accent);font-weight:700}
+.state{border:1px dashed var(--border);border-radius:var(--radius);padding:36px;text-align:center;background:var(--surface)}
+dialog{width:min(720px,calc(100vw - 32px));border:1px solid var(--border);border-radius:20px;background:var(--surface);color:var(--text);padding:24px}dialog::backdrop{background:rgb(0 0 0/.55)}
+.checks li{margin:8px 0}.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:28px 0}.preset{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+@media(max-width:900px){.toolbar{grid-template-columns:1fr 1fr}.toolbar input{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>مركز المهارات المنتقى</h1>
+  <p class="sub">مصادر موثقة بالترخيص والمخاطر والحالة. لا تفعيل قبل بوابة الفحص وتثبيت كوميت.</p>
+  <div class="toolbar" role="search">
+    <input id="q" type="search" placeholder="ابحث بالاسم أو المالك أو الوسم…" aria-label="بحث">
+    <select id="domain" aria-label="المجال"><option value="all">كل المجالات</option></select>
+    <select id="status" aria-label="الحالة"><option value="all">كل الحالات</option><option value="approved">معتمدة</option><option value="candidate">مرشحة</option><option value="reference">مرجعية</option></select>
+    <select id="kind" aria-label="النوع"><option value="all">كل الأنواع</option></select>
+    <button id="lang" type="button">EN / LTR</button>
+  </div>
+</header>
+<main>
+  <section id="stats" class="stats" aria-live="polite"></section>
+  <section id="content" aria-live="polite"><div class="state">جارٍ تحميل الكتالوج…</div></section>
+  <h2>Presets المشاريع</h2>
+  <section id="presets" class="presets"></section>
+</main>
+<dialog id="preview" aria-labelledby="preview-title"></dialog>
+<script type="module">
+import { filterSources, gateChecklist, validateCatalog } from '../lib/catalog.mjs';
+const $ = (id) => document.getElementById(id);
+let catalog;
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render() {
+  const rows = filterSources(catalog.sources, {query:$('q').value,domain:$('domain').value,status:$('status').value,kind:$('kind').value});
+  $('stats').innerHTML = `<span class="pill">${rows.length} من ${catalog.sources.length} مصدر</span><span class="pill">${catalog.sources.filter(s=>s.status==='candidate').length} مرشحة</span><span class="pill">${catalog.sources.filter(s=>s.status==='approved').length} معتمدة</span>`;
+  $('content').innerHTML = rows.length ? `<div class="grid">${rows.map(s=>`
+    <article class="card">
+      <span class="badge">${esc(s.status)}</span><h2>${esc(s.name)}</h2>
+      <div class="meta">${esc(s.repo)} · ${esc(s.license)} · ${esc(s.domain)}</div>
+      <p class="desc">${esc(s.description)}</p>
+      <div class="tags">${s.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <footer><button type="button" data-preview="${esc(s.id)}">معاينة وبوابة الفحص</button><a href="${esc(s.url)}" target="_blank" rel="noreferrer">المصدر</a></footer>
+    </article>`).join('')}</div>`
+    : '<div class="state"><h2>لا نتائج</h2><p>جرّب بحثًا أو فلترًا مختلفًا.</p></div>';
+  document.querySelectorAll('[data-preview]').forEach((b)=>b.addEventListener('click',()=>preview(b.dataset.preview)));
+}
+function preview(id) {
+  const s = catalog.sources.find((x)=>x.id===id);
+  $('preview').innerHTML = `<h2 id="preview-title">${esc(s.name)}</h2>
+    <p>${esc(s.description)}</p><p class="meta">${esc(s.repo)} · ${esc(s.license)} · ${esc(s.version)}</p>
+    <h3>المخاطر</h3><ul>${s.risks.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+    <h3>بوابة الاعتماد</h3><ul class="checks">${gateChecklist(s).map(c=>`<li>${c.done?'✅':'⬜'} ${esc(c.label)}</li>`).join('')}</ul>
+    <form method="dialog"><button>إغلاق</button></form>`;
+  $('preview').showModal();
+}
+try {
+  const response = await fetch('../catalog/curated-sources.json');
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  catalog = await response.json();
+  const errors = validateCatalog(catalog);
+  if (errors.length) throw new Error(errors.join('; '));
+  for (const d of catalog.domains) $('domain').insertAdjacentHTML('beforeend',`<option>${esc(d)}</option>`);
+  for (const k of [...new Set(catalog.sources.map(s=>s.kind))]) $('kind').insertAdjacentHTML('beforeend',`<option>${esc(k)}</option>`);
+  $('presets').innerHTML = catalog.presets.map(p=>`<article class="preset"><h3>${esc(p.name)}</h3><p>${p.sourceIds.map(esc).join(' · ')}</p><p class="meta">${esc(p.note)}</p></article>`).join('');
+  ['q','domain','status','kind'].forEach(id=>$(id).addEventListener('input',render));
+  render();
+} catch (error) {
+  $('content').innerHTML = `<div class="state"><h2>تعذر تحميل الكتالوج</h2><p>${esc(error.message)}</p><p>شغّل خادمًا محليًا من جذر الحزمة ثم أعد المحاولة.</p></div>`;
+}
+$('lang').addEventListener('click',()=>{const ar=document.documentElement.lang==='ar';document.documentElement.lang=ar?'en':'ar';document.documentElement.dir=ar?'ltr':'rtl';});
+document.addEventListener('keydown',(e)=>{if(e.key==='/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus();}});
+</script>
+</body>
+</html>
